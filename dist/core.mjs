@@ -8,7 +8,7 @@ export function intToIp(n) {
   return [24,16,8,0].map(b => Math.floor(n / 2 ** b) % 256).join('.');
 }
 export function subnet(ip, prefix) {
-  const n = ipToInt(ip); prefix = Number(prefix);
+  const n = ipToInt(ip); if(typeof prefix!=='number' && (typeof prefix!=='string'||!/^\d{1,2}$/.test(prefix.trim()))) throw new Error('Enter a whole prefix from 0 to 32.'); prefix = Number(prefix);
   if (!Number.isInteger(prefix) || prefix < 0 || prefix > 32) throw new Error('Use a prefix from /0 to /32.');
   const total = 2 ** (32-prefix), network = Math.floor(n/total)*total, broadcast = network+total-1;
   return {ip:intToIp(n), n, prefix, hostBits:32-prefix, total, usable:prefix===32?1:prefix===31?2:total-2, network:intToIp(network), broadcast:intToIp(broadcast), first:intToIp(prefix>=31?network:network+1), last:intToIp(prefix>=31?broadcast:broadcast-1), mask:intToIp(4294967296-total), networkInt:network, broadcastInt:broadcast};
@@ -99,3 +99,6 @@ export function checkField(field,value) {
   try {const ok=normalize(value,field.type)===normalize(field.answer,field.type);return {ok,message:ok?'Correct':'Try again — use a hint or reveal the worked steps.'};}
   catch(e){return {ok:false,message:e.message};}
 }
+
+export function parseCIDR(value){const m=/^([^/]+)\/(\d{1,2})$/.exec(String(value).trim());if(!m)throw new Error('Use IPv4/prefix notation.');return subnet(m[1],m[2]);}
+export function subnetOverlap(left,right){const a=parseCIDR(left),b=parseCIDR(right),lo=Math.max(a.networkInt,b.networkInt),hi=Math.min(a.broadcastInt,b.broadcastInt);return {left:a.network+'/'+a.prefix,right:b.network+'/'+b.prefix,overlap:lo<=hi,count:Math.max(0,hi-lo+1),first:lo<=hi?intToIp(lo):null,last:lo<=hi?intToIp(hi):null};}
