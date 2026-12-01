@@ -1,4 +1,4 @@
-import {subnet,ipToInt,intToIp,rangeInfo,examples,generateQuestion,checkField} from './core.mjs';
+import {subnetOverlap,subnet,ipToInt,intToIp,rangeInfo,examples,generateQuestion,checkField} from './core.mjs';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let q,topic='mixed',questionIndex=0,revealed=0,solved=false,hadError=false,usedHint=false,exploreIP='167.199.170.82';
@@ -44,3 +44,5 @@ function renderExplorer(){const p=Number($('#prefix-slider').value),s=subnet(exp
 $('#prefix-slider').addEventListener('input',renderExplorer);$('#explorer-form').addEventListener('submit',e=>{e.preventDefault();try{exploreIP=intToIp(ipToInt($('#explore-ip').value));$('#explore-ip').value=exploreIP;$('#explore-error').textContent='';$('#explore-ip').removeAttribute('aria-invalid');renderExplorer();}catch(e){$('#explore-error').textContent=e.message;$('#explore-ip').setAttribute('aria-invalid','true');}});
 $('#prefix-table').innerHTML=[0,8,16,18,20,24,25,26,27,28,29,30,31,32].map(p=>{const s=subnet('0.0.0.0',p);return `<tr><td>/${p}</td><td>${s.mask}</td><td>${s.total.toLocaleString()}</td><td>${s.usable.toLocaleString()}</td></tr>`;}).join('');
 updateStats();loadQuestion(examples[0].make());setView(location.hash.slice(1));
+
+$('#overlap-form').addEventListener('submit',e=>{e.preventDefault();const out=$('#overlap-result');try{const r=subnetOverlap($('#overlap-a').value,$('#overlap-b').value);out.textContent=r.left+' and '+r.right+': '+(r.overlap?'Overlap of '+r.count.toLocaleString()+' addresses ('+r.first+' – '+r.last+').':'No overlap.');}catch(err){out.textContent=err.message;}});
