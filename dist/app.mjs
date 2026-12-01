@@ -1,4 +1,4 @@
-import {subnetOverlap,subnet,ipToInt,intToIp,rangeInfo,examples,generateQuestion,checkField} from './core.mjs';
+import {flsm,designNetwork,summarizeRoutes,longestPrefixMatch,subnetOverlap,subnet,ipToInt,intToIp,rangeInfo,examples,generateQuestion,checkField} from './core.mjs';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let q,topic='mixed',questionIndex=0,revealed=0,solved=false,hadError=false,usedHint=false,exploreIP='167.199.170.82';
@@ -46,3 +46,14 @@ $('#prefix-table').innerHTML=[0,8,16,18,20,24,25,26,27,28,29,30,31,32].map(p=>{c
 updateStats();loadQuestion(examples[0].make());setView(location.hash.slice(1));
 
 $('#overlap-form').addEventListener('submit',e=>{e.preventDefault();const out=$('#overlap-result');try{const r=subnetOverlap($('#overlap-a').value,$('#overlap-b').value);out.textContent=r.left+' and '+r.right+': '+(r.overlap?'Overlap of '+r.count.toLocaleString()+' addresses ('+r.first+' – '+r.last+').':'No overlap.');}catch(err){out.textContent=err.message;}});
+
+$('#design-form').addEventListener('submit',e=>{
+ e.preventDefault();const out=$('#design-result'),mode=$('#design-mode').value,parent=$('#design-parent').value,data=$('#design-data').value.trim(),items=data.split(/[,\n]+/).map(s=>s.trim()).filter(Boolean);
+ const line=s=>s.network+'/'+s.prefix+' | '+s.usable+' usable | '+s.first+' – '+s.last;
+ try{
+ if(mode==='flsm')out.textContent=flsm(parent,Number(data)).map(line).join('\n');
+ else if(mode==='vlsm'){const d=designNetwork(parent,items.map((v,i)=>({name:'Network '+(i+1),hosts:Number(v)})));out.textContent=d.rows.map(s=>s.name+': '+line(s)).join('\n')+'\nAllocated: '+d.allocated+' | Remaining: '+d.remaining+' | Utilization: '+(d.utilization*100).toFixed(2)+'%';}
+ else if(mode==='summary')out.textContent=summarizeRoutes(items).join('\n');
+ else {const routes=items.map(s=>{const [cidr,...hop]=s.split('=');if(!hop.join('=').trim())throw new Error('Use CIDR=next hop.');return {cidr:cidr.trim(),hop:hop.join('=').trim()};});const m=longestPrefixMatch(parent,routes);out.textContent=m?m.cidr+' → '+m.hop:'No matching route.';}
+ }catch(err){out.textContent=err.message;}
+});
