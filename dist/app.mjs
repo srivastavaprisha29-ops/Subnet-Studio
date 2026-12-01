@@ -1,4 +1,4 @@
-import {flsm,designNetwork,summarizeRoutes,longestPrefixMatch,subnetOverlap,subnet,ipToInt,intToIp,rangeInfo,examples,generateQuestion,checkField} from './core.mjs';
+import {examQuestions,gradeExam,flsm,designNetwork,summarizeRoutes,longestPrefixMatch,subnetOverlap,subnet,ipToInt,intToIp,rangeInfo,examples,generateQuestion,checkField} from './core.mjs';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let q,topic='mixed',questionIndex=0,revealed=0,solved=false,hadError=false,usedHint=false,exploreIP='167.199.170.82';
@@ -57,3 +57,25 @@ $('#design-form').addEventListener('submit',e=>{
  else {const routes=items.map(s=>{const [cidr,...hop]=s.split('=');if(!hop.join('=').trim())throw new Error('Use CIDR=next hop.');return {cidr:cidr.trim(),hop:hop.join('=').trim()};});const m=longestPrefixMatch(parent,routes);out.textContent=m?m.cidr+' → '+m.hop:'No matching route.';}
  }catch(err){out.textContent=err.message;}
 });
+
+let exam=[],examDeadline=0,examTimer=null,examActive=false,examStats={};
+try{examStats=JSON.parse(localStorage.getItem('subnet-exam-stats-v1'))||{};}catch{}
+function examHistory(){ $('#exam-history').textContent=Object.entries(examStats).map(([k,v])=>k+': '+v.correct+'/'+v.total+' fields correct').join(' | ')||'No completed exams yet.';}
+function finishExam(){
+ if(!examActive)return;examActive=false;clearInterval(examTimer);
+ const answers=exam.map((q,i)=>Object.fromEntries(q.fields.map((f,j)=>[f.key,$('#exam-'+i+'-'+j).value])));
+ const score=gradeExam(exam,answers);
+ for(const [k,v] of Object.entries(score.topics)){const t=examStats[k]??={correct:0,total:0};t.correct+=v.correct;t.total+=v.total;}
+ try{localStorage.setItem('subnet-exam-stats-v1',JSON.stringify(examStats));}catch{}
+ $('#exam-form').hidden=true;$('#exam-clock').textContent='Exam finished';$('#exam-report').innerHTML='<h3>Score: '+score.correct+'/'+score.total+' fields</h3>'+exam.map((q,i)=>'<details><summary>Question '+(i+1)+' — '+esc(q.title)+'</summary>'+q.fields.map(f=>'<p>'+esc(f.label)+': your answer '+esc(answers[i][f.key]||'blank')+'; correct answer '+esc(f.answer)+'</p>').join('')+'<pre style="white-space:pre-wrap">'+esc(q.steps.map(s=>typeof s==='string'?s:JSON.stringify(s)).join('\n'))+'</pre></details>').join('');
+ $('#exam-start').disabled=false;$('#exam-revise').disabled=false;examHistory();
+}
+function startExam(weak=null){
+ if(examActive)return;exam=examQuestions(weak?'mixed':$('#exam-level').value,10,Math.random,weak);examActive=true;examDeadline=Date.now()+900000;
+ $('#exam-start').disabled=true;$('#exam-revise').disabled=true;$('#exam-report').replaceChildren();$('#exam-form').hidden=false;
+ $('#exam-questions').innerHTML=exam.map((q,i)=>'<fieldset><legend>'+esc((i+1)+'. '+q.title)+'</legend><p>'+esc(q.lead)+'</p>'+q.fields.map((f,j)=>'<label for="exam-'+i+'-'+j+'">'+esc(f.label)+'</label><input id="exam-'+i+'-'+j+'" autocomplete="off">').join('')+'</fieldset>').join('');
+ const tick=()=>{const s=Math.max(0,Math.ceil((examDeadline-Date.now())/1000));$('#exam-clock').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(!s)finishExam();};tick();examTimer=setInterval(tick,250);
+}
+$('#exam-start').addEventListener('click',()=>startExam());
+$('#exam-revise').addEventListener('click',()=>{const weak=Object.entries(examStats).filter(([,v])=>v.total>0).sort((a,b)=>a[1].correct/a[1].total-b[1].correct/b[1].total)[0]?.[0];startExam(weak);});
+$('#exam-form').addEventListener('submit',e=>{e.preventDefault();finishExam();});examHistory();
