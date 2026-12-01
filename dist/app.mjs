@@ -1,4 +1,4 @@
-import {subnet,ipToInt,intToIp,rangeInfo,examples,generateQuestion,checkField} from './core.mjs';
+import {delivery,examQuestions,gradeExam,flsm,designNetwork,summarizeRoutes,longestPrefixMatch,subnetOverlap,subnet,ipToInt,intToIp,rangeInfo,examples,generateQuestion,checkField} from './core.mjs';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let q,topic='mixed',questionIndex=0,revealed=0,solved=false,hadError=false,usedHint=false,exploreIP='167.199.170.82';
@@ -8,7 +8,7 @@ function saveProgress(){try{localStorage.setItem('subnet-studio-progress-v1',JSO
 function updateStats(){$('#stat-solved').textContent=progress.solved;$('#stat-streak').textContent=progress.streak;}
 function binaryHTML(ip,prefix){return `<div class="binary-address">${ip.split('.').map((v,oct)=>`<div><div class="octet-label"><span>OCTET ${oct+1}</span><span>${v}</span></div><div class="octet-bits">${Number(v).toString(2).padStart(8,'0').split('').map((bit,j)=>`<span class="bit ${oct*8+j>=prefix?'host':''} ${oct*8+j===prefix?'boundary':''}" title="Bit ${oct*8+j+1}: ${oct*8+j<prefix?'fixed network':'variable host'} bit">${bit}</span>`).join('')}</div></div>`).join('')}</div><div class="bit-legend"><span><i class="legend-box"></i>${prefix} fixed network bits</span><span><i class="legend-box host"></i>${32-prefix} variable host bits</span></div>`;}
 function addressVisual(ip,prefix){
- const s=subnet(ip,prefix), oct=Math.min(3,Math.floor(prefix/8)), inOct=prefix-oct*8, jump=2**(8-inOct), count=256/jump;
+ const s=subnet(ip,prefix), oct=Math.min(3,Math.floor(prefix/8)), inOct=Math.min(8,prefix-oct*8), jump=2**(8-inOct), count=256/jump;
  const value=Number(ip.split('.')[oct]), active=Math.floor(value/jump), first=Math.max(0,Math.min(active-3,count-8)), last=Math.min(count,first+8), lower=3-oct;
  const blocks=Array.from({length:last-first},(_,j)=>{const i=j+first;return `<div class="block-tile ${i===active?'active':''}" title="Octet ${oct+1}: ${i*jump} through ${(i+1)*jump-1}${lower?`; the following ${lower} octet(s) vary freely`:''}">${i*jump}–${(i+1)*jump-1}<small>${i===active?'YOUR BLOCK':`BLOCK ${i+1}`}</small></div>`;}).join('');
  return `<h3 class="visual-title">The address, in bits</h3><p class="visual-subtitle">${esc(ip)} · /${prefix} fixes the first ${prefix} positions.</p>${binaryHTML(ip,prefix)}<div class="visual-insight"><strong>2<sup>${s.hostBits}</sup> = ${s.total.toLocaleString()}</strong><p><b>${s.hostBits} bits can change.</b><br>Each added network bit halves the block.</p></div><div class="block-label">Octet ${oct+1} · aligned address blocks<span>${count} block${count!==1?'s':''}${count>8?' · 8 shown':''}</span></div><div class="block-map">${blocks}</div><p class="block-caption">${lower?`Each tile spans every combination of the ${lower} following octet${lower>1?'s':''}. `:''}${prefix===24?'All 8 bits in the last octet vary: 0 through 255.':prefix===27?'The first 3 bits of octet 4 are fixed. The final 5 vary, creating 32-address blocks.':`Each tile contains ${s.total.toLocaleString()} addresses. Only the host bits change within one block.`}</p>`;
@@ -38,9 +38,55 @@ $('#next-step').addEventListener('click',()=>{revealed=Math.min(revealed+1,q.ste
 $('#hint-button').addEventListener('click',()=>{usedHint=true;const h={address:'Find the host bits first: 32 − prefix. For the network, keep the network bits and turn every host bit to zero. For the broadcast, turn them all to one.',mask:'Each mask octet uses the bit weights 128, 64, 32, 16, 8, 4, 2, 1. Add the weights of the fixed 1-bits, from left to right.',class:'The original prefix is /16. Find b such that 2^b equals the requested number of subnets, then add b to 16.',range:'Count inclusively using end − start + 1. A power-of-two count is only half the test: the start must also be aligned to that block size.',vlsm:'Include 2 reserved addresses for each network. Choose the next power of two that fits, and allocate the largest network first.'};$('#hint-box').textContent=h[q.kind];$('#hint-box').hidden=!$('#hint-box').hidden;});
 $('#example-select').innerHTML+=examples.map((e,i)=>`<option value="${i}">${esc(e.label)}</option>`).join('');$('#example-select').addEventListener('change',e=>{if(e.target.value!=='')loadQuestion(examples[Number(e.target.value)].make());});
 function newQuestion(){loadQuestion(generateQuestion(topic));}$('#new-question').addEventListener('click',newQuestion);$$('[data-topic]').forEach(b=>b.addEventListener('click',()=>{topic=b.dataset.topic;$$('[data-topic]').forEach(x=>x.classList.toggle('active',x===b));newQuestion();}));
-function setView(view){if(!['practice','explore','reference'].includes(view))view='practice';$$('.view').forEach(v=>v.hidden=v.id!==`${view}-view`);$$('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===view);if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});$('#view-title').textContent={practice:'Practice lab',explore:'Bit explorer',reference:'Quick reference'}[view];if(view==='explore')renderExplorer();}
+function setView(view){if(!['practice','explore','reference','packet'].includes(view))view='practice';$$('.view').forEach(v=>v.hidden=v.id!==`${view}-view`);$$('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===view);if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});$('#view-title').textContent={practice:'Practice lab',explore:'Bit explorer',reference:'Quick reference',packet:'Packet lab'}[view];if(view==='explore')renderExplorer();}
 $$('[data-view]').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.view;setView(b.dataset.view);}));window.addEventListener('hashchange',()=>setView(location.hash.slice(1)));
-function renderExplorer(){const p=Number($('#prefix-slider').value),s=subnet(exploreIP,p);$('#slider-label').textContent=`/${p}`;$('#explore-visual').innerHTML=addressVisual(exploreIP,p);$('#explore-results').innerHTML=[['CIDR block',`${s.network}/${p}`],['Subnet mask',s.mask],['Network address',s.network],['Broadcast address',s.broadcast],['First usable host',s.first],['Last usable host',s.last],['Total addresses',s.total.toLocaleString()],['Usable hosts',s.usable.toLocaleString()]].map(([a,b])=>`<div class="result-row"><span>${a}</span><b>${b}</b></div>`).join('');}
+function renderExplorer(){const p=Number($('#prefix-slider').value),s=subnet(exploreIP,p);$('#slider-label').textContent=`/${p}`;$('#explore-visual').innerHTML=addressVisual(exploreIP,p);$('#explore-results').innerHTML=[['CIDR block',`${s.network}/${p}`],['Subnet mask',s.mask],['Network address',s.network],[p>=31?'Upper address (no broadcast)':'Broadcast address',s.broadcast],[p===32?'Single host address':p===31?'First P2P endpoint':'First usable host',s.first],[p===32?'Host route address':p===31?'Second P2P endpoint':'Last usable host',s.last],['Total addresses',s.total.toLocaleString()],['Usable hosts',s.usable.toLocaleString()]].map(([a,b])=>`<div class="result-row"><span>${a}</span><b>${b}</b></div>`).join('');}
 $('#prefix-slider').addEventListener('input',renderExplorer);$('#explorer-form').addEventListener('submit',e=>{e.preventDefault();try{exploreIP=intToIp(ipToInt($('#explore-ip').value));$('#explore-ip').value=exploreIP;$('#explore-error').textContent='';$('#explore-ip').removeAttribute('aria-invalid');renderExplorer();}catch(e){$('#explore-error').textContent=e.message;$('#explore-ip').setAttribute('aria-invalid','true');}});
-$('#prefix-table').innerHTML=[16,18,20,24,25,26,27,28,29,30].map(p=>{const s=subnet('0.0.0.0',p);return `<tr><td>/${p}</td><td>${s.mask}</td><td>${s.total.toLocaleString()}</td><td>${s.usable.toLocaleString()}</td></tr>`;}).join('');
+$('#prefix-table').innerHTML=[0,8,16,18,20,24,25,26,27,28,29,30,31,32].map(p=>{const s=subnet('0.0.0.0',p);return `<tr><td>/${p}</td><td>${s.mask}</td><td>${s.total.toLocaleString()}</td><td>${s.usable.toLocaleString()}</td></tr>`;}).join('');
 updateStats();loadQuestion(examples[0].make());setView(location.hash.slice(1));
+
+$('#overlap-form').addEventListener('submit',e=>{e.preventDefault();const out=$('#overlap-result');try{const r=subnetOverlap($('#overlap-a').value,$('#overlap-b').value);out.textContent=r.left+' and '+r.right+': '+(r.overlap?'Overlap of '+r.count.toLocaleString()+' addresses ('+r.first+' – '+r.last+').':'No overlap.');}catch(err){out.textContent=err.message;}});
+
+$('#design-form').addEventListener('submit',e=>{
+ e.preventDefault();const out=$('#design-result'),mode=$('#design-mode').value,parent=$('#design-parent').value,data=$('#design-data').value.trim(),items=data.split(/[,\n]+/).map(s=>s.trim()).filter(Boolean);
+ const line=s=>s.network+'/'+s.prefix+' | '+s.usable+' usable | '+s.first+' – '+s.last;
+ try{
+ if(mode==='flsm')out.textContent=flsm(parent,Number(data)).map(line).join('\n');
+ else if(mode==='vlsm'){const d=designNetwork(parent,items.map((v,i)=>({name:'Network '+(i+1),hosts:Number(v)})));out.textContent=d.rows.map(s=>s.name+': '+line(s)).join('\n')+'\nAllocated: '+d.allocated+' | Remaining: '+d.remaining+' | Utilization: '+(d.utilization*100).toFixed(2)+'%';}
+ else if(mode==='summary')out.textContent=summarizeRoutes(items).join('\n');
+ else {const routes=items.map(s=>{const [cidr,...hop]=s.split('=');if(!hop.join('=').trim())throw new Error('Use CIDR=next hop.');return {cidr:cidr.trim(),hop:hop.join('=').trim()};});const m=longestPrefixMatch(parent,routes);out.textContent=m?m.cidr+' → '+m.hop:'No matching route.';}
+ }catch(err){out.textContent=err.message;}
+});
+
+let exam=[],examDeadline=0,examTimer=null,examActive=false,examStats={};
+try{examStats=JSON.parse(localStorage.getItem('subnet-exam-stats-v1'))||{};}catch{}
+function examHistory(){ $('#exam-history').textContent=Object.entries(examStats).map(([k,v])=>k+': '+v.correct+'/'+v.total+' fields correct').join(' | ')||'No completed exams yet.';}
+function finishExam(){
+ if(!examActive)return;examActive=false;clearInterval(examTimer);
+ const answers=exam.map((q,i)=>Object.fromEntries(q.fields.map((f,j)=>[f.key,$('#exam-'+i+'-'+j).value])));
+ const score=gradeExam(exam,answers);
+ for(const [k,v] of Object.entries(score.topics)){const t=examStats[k]??={correct:0,total:0};t.correct+=v.correct;t.total+=v.total;}
+ try{localStorage.setItem('subnet-exam-stats-v1',JSON.stringify(examStats));}catch{}
+ $('#exam-form').hidden=true;$('#exam-clock').textContent='Exam finished';$('#exam-report').innerHTML='<h3>Score: '+score.correct+'/'+score.total+' fields</h3>'+exam.map((q,i)=>'<details><summary>Question '+(i+1)+' — '+esc(q.title)+'</summary>'+q.fields.map(f=>'<p>'+esc(f.label)+': your answer '+esc(answers[i][f.key]||'blank')+'; correct answer '+esc(f.answer)+'</p>').join('')+'<pre style="white-space:pre-wrap">'+esc(q.steps.map(s=>typeof s==='string'?s:JSON.stringify(s)).join('\n'))+'</pre></details>').join('');
+ $('#exam-start').disabled=false;$('#exam-revise').disabled=false;examHistory();
+}
+function startExam(weak=null){
+ if(examActive)return;exam=examQuestions(weak?'mixed':$('#exam-level').value,10,Math.random,weak);examActive=true;examDeadline=Date.now()+900000;
+ $('#exam-start').disabled=true;$('#exam-revise').disabled=true;$('#exam-report').replaceChildren();$('#exam-form').hidden=false;
+ $('#exam-questions').innerHTML=exam.map((q,i)=>'<fieldset><legend>'+esc((i+1)+'. '+q.title)+'</legend><p>'+esc(q.lead)+'</p>'+q.fields.map((f,j)=>'<label for="exam-'+i+'-'+j+'">'+esc(f.label)+'</label><input id="exam-'+i+'-'+j+'" autocomplete="off">').join('')+'</fieldset>').join('');
+ const tick=()=>{const s=Math.max(0,Math.ceil((examDeadline-Date.now())/1000));$('#exam-clock').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(!s)finishExam();};tick();examTimer=setInterval(tick,250);
+}
+$('#exam-start').addEventListener('click',()=>startExam());
+$('#exam-revise').addEventListener('click',()=>{const weak=Object.entries(examStats).filter(([,v])=>v.total>0).sort((a,b)=>a[1].correct/a[1].total-b[1].correct/b[1].total)[0]?.[0];startExam(weak);});
+$('#exam-form').addEventListener('submit',e=>{e.preventDefault();finishExam();});examHistory();
+let route=null;
+function packetApply(){
+ const source=$('#packet-source').value,dest=$('#packet-destination').value,p=Number($('#packet-prefix').value);
+ route=null;$('#packet-feedback').textContent='';$('#packet-bits').replaceChildren();$('#packet-detail').textContent='';
+ try{route=delivery(source,dest,p,$('#packet-gateway').value);$('#packet-bits').innerHTML='<h3>Source bits</h3>'+binaryHTML(intToIp(ipToInt(source)),p)+'<h3>Destination bits (source mask)</h3>'+binaryHTML(intToIp(ipToInt(dest)),p);$('#packet-detail').textContent='Source network: '+route.network+'/'+p+' · Destination under source mask: '+route.destinationNetwork+'/'+p;}catch(e){$('#packet-feedback').textContent=e.message;}
+}
+function chooseHop(hop){if(!route)return;const expected={direct:'destination',indirect:'gateway',local:'local',blocked:'blocked'}[route.kind];$('#packet-feedback').textContent=hop===expected?({direct:'Correct: same subnet; send directly to the destination.',indirect:'Correct: different subnet; send the frame to gateway '+route.nextHop+'. The IP destination stays unchanged.',local:'Correct: the destination is this host.',blocked:'Correct: no valid on-link gateway; delivery cannot proceed.'}[route.kind]):'Try again: compare the network bits and check the gateway.';}
+$('#packet-form').addEventListener('submit',e=>{e.preventDefault();packetApply();});
+$('#packet-token').addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain','packet'));
+$$('[data-hop]').forEach(b=>{b.addEventListener('click',()=>chooseHop(b.dataset.hop));b.addEventListener('dragover',e=>e.preventDefault());b.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.getData('text/plain')==='packet')chooseHop(b.dataset.hop);});});
+packetApply();

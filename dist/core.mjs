@@ -8,10 +8,10 @@ export function intToIp(n) {
   return [24,16,8,0].map(b => Math.floor(n / 2 ** b) % 256).join('.');
 }
 export function subnet(ip, prefix) {
-  const n = ipToInt(ip); prefix = Number(prefix);
-  if (!Number.isInteger(prefix) || prefix < 0 || prefix > 30) throw new Error('Use a prefix from /0 to /30. This lab practices conventional subnets with network and broadcast addresses.');
+  const n = ipToInt(ip); if(typeof prefix!=='number' && (typeof prefix!=='string'||!/^\d{1,2}$/.test(prefix.trim()))) throw new Error('Enter a whole prefix from 0 to 32.'); prefix = Number(prefix);
+  if (!Number.isInteger(prefix) || prefix < 0 || prefix > 32) throw new Error('Use a prefix from /0 to /32.');
   const total = 2 ** (32-prefix), network = Math.floor(n/total)*total, broadcast = network+total-1;
-  return {ip:intToIp(n), n, prefix, hostBits:32-prefix, total, usable:total-2, network:intToIp(network), broadcast:intToIp(broadcast), first:intToIp(network+1), last:intToIp(broadcast-1), mask:intToIp(4294967296-total), networkInt:network, broadcastInt:broadcast};
+  return {ip:intToIp(n), n, prefix, hostBits:32-prefix, total, usable:prefix===32?1:prefix===31?2:total-2, network:intToIp(network), broadcast:intToIp(broadcast), first:intToIp(prefix>=31?network:network+1), last:intToIp(prefix>=31?broadcast:broadcast-1), mask:intToIp(4294967296-total), networkInt:network, broadcastInt:broadcast};
 }
 export function maskToPrefix(mask) {
   const n = ipToInt(mask), bits = n.toString(2).padStart(32,'0');
@@ -46,11 +46,11 @@ const field=(key,label,type,answer,placeholder='')=>({key,label,type,answer:Stri
 export function addressQuestion(ip='167.199.170.82', prefix=27, title='Find the address block') {
   const s=subnet(ip,prefix), o=Math.floor(prefix/8), rem=prefix%8;
   const jump=rem===0?256:2**(8-rem), idx=rem===0?Math.max(0,o-1):o;
-  return {kind:'address',title,tag:'Address calculations',ip:s.ip,prefix,lead:`An interface has the address ${s.ip}/${prefix}. Find its subnet and usable host range.`,fields:[field('mask','Subnet mask','ip',s.mask,'255.255.255.0'),field('network','Network address','ip',s.network,'e.g. 192.168.1.0'),field('broadcast','Broadcast address','ip',s.broadcast),field('first','First usable host','ip',s.first),field('last','Last usable host','ip',s.last),field('total','Total addresses','number',s.total),field('usable','Usable hosts','number',s.usable)],steps:[{title:'Separate the fixed and variable bits',body:`/${prefix} fixes the first ${prefix} bits. The remaining 32 − ${prefix} = ${s.hostBits} host bits can change. There are 2^${s.hostBits} = ${s.total.toLocaleString()} addresses.`},{title:'Build the subnet mask',body:`Write ${prefix} ones followed by ${s.hostBits} zeros, then convert each 8-bit octet to decimal. The mask is ${s.mask}.`},{title:'Find the network boundary',body:`Set every host bit to 0 (equivalently, IP AND mask). This gives ${s.network}. ${rem ? `In octet ${idx+1}, block boundaries jump by ${jump}; take the boundary at or below the address.` : `The prefix ends at an octet boundary; all following host octets become 0.`}`},{title:'Find the broadcast address',body:`Set every host bit to 1. Network + ${s.total} − 1 = ${s.broadcast}. The endpoints both belong to the subnet.`},{title:'Remove the two reserved endpoints',body:`First usable = ${s.first}; last usable = ${s.last}. Total addresses = ${s.total.toLocaleString()}; usable hosts = ${s.total} − 2 = ${s.usable.toLocaleString()}.`} ]};
+  return {kind:'address',title,tag:'Address calculations',ip:s.ip,prefix,lead:`An interface has the address ${s.ip}/${prefix}. Find its subnet and usable host range.`,fields:[field('mask','Subnet mask','ip',s.mask,'255.255.255.0'),field('network','Network address','ip',s.network,'e.g. 192.168.1.0'),field('broadcast',prefix>=31?'Upper address (no directed broadcast)':'Broadcast address','ip',s.broadcast),field('first',prefix===32?'Single host route':prefix===31?'First point-to-point endpoint':'First usable host','ip',s.first),field('last',prefix===32?'Single host address':prefix===31?'Second point-to-point endpoint':'Last usable host','ip',s.last),field('total','Total addresses','number',s.total),field('usable','Usable hosts','number',s.usable)],steps:[{title:'Separate the fixed and variable bits',body:`/${prefix} fixes the first ${prefix} bits. The remaining 32 − ${prefix} = ${s.hostBits} host bits can change. There are 2^${s.hostBits} = ${s.total.toLocaleString()} addresses.`},{title:'Build the subnet mask',body:`Write ${prefix} ones followed by ${s.hostBits} zeros, then convert each 8-bit octet to decimal. The mask is ${s.mask}.`},{title:'Find the network boundary',body:`Set every host bit to 0 (equivalently, IP AND mask). This gives ${s.network}. ${rem ? `In octet ${idx+1}, block boundaries jump by ${jump}; take the boundary at or below the address.` : `The prefix ends at an octet boundary; all following host octets become 0.`}`},{title:'Find the broadcast address',body:`Set every host bit to 1. Network + ${s.total} − 1 = ${s.broadcast}. ${prefix>=31?'This is the upper address; /31 and /32 have no directed broadcast address.':'The endpoints both belong to the subnet.'}`},{title:'Remove the two reserved endpoints',body:`${prefix===32?`A /32 identifies one address, ${s.first}, with no separate network/broadcast reservations.`:prefix===31?`RFC 3021 allows both ${s.first} and ${s.last} as point-to-point endpoints; no two-address reservation is subtracted.`:`First usable = ${s.first}; last usable = ${s.last}. Total addresses = ${s.total.toLocaleString()}; usable hosts = ${s.total} − 2 = ${s.usable.toLocaleString()}.`}`} ]};
 }
 export function maskQuestion(prefix=27, reverse=false) {
   const s=subnet('192.168.10.75',prefix);
-  return {kind:'mask',title:reverse?'Read the mask':'Translate the prefix',tag:'CIDR & masks',ip:s.ip,prefix,lead:reverse?`Convert the subnet mask ${s.mask} to CIDR notation, then calculate the host capacity.`:`Convert /${prefix} to a dotted-decimal subnet mask, then calculate the host capacity.`,fields:[reverse?field('prefix','CIDR prefix','prefix',prefix,'e.g. /24'):field('mask','Subnet mask','ip',s.mask,'e.g. 255.255.255.0'),field('hostBits','Number of host bits','number',s.hostBits),field('total','Total addresses','number',s.total),field('usable','Usable hosts','number',s.usable)],steps:[{title:'Count the mask bits',body:`${s.mask} in binary is ${s.mask.split('.').map(x=>Number(x).toString(2).padStart(8,'0')).join(' · ')}. It contains ${prefix} consecutive ones, so the prefix is /${prefix}.`},{title:'Count the host combinations',body:`32 − ${prefix} = ${s.hostBits} host bits. The total block size is 2^${s.hostBits} = ${s.total.toLocaleString()} addresses.`},{title:'Reserve the endpoints',body:`For a conventional subnet, subtract one network and one broadcast address: ${s.total} − 2 = ${s.usable.toLocaleString()} usable hosts.`}]};
+  return {kind:'mask',title:reverse?'Read the mask':'Translate the prefix',tag:'CIDR & masks',ip:s.ip,prefix,lead:reverse?`Convert the subnet mask ${s.mask} to CIDR notation, then calculate the host capacity.`:`Convert /${prefix} to a dotted-decimal subnet mask, then calculate the host capacity.`,fields:[reverse?field('prefix','CIDR prefix','prefix',prefix,'e.g. /24'):field('mask','Subnet mask','ip',s.mask,'e.g. 255.255.255.0'),field('hostBits','Number of host bits','number',s.hostBits),field('total','Total addresses','number',s.total),field('usable','Usable hosts','number',s.usable)],steps:[{title:'Count the mask bits',body:`${s.mask} in binary is ${s.mask.split('.').map(x=>Number(x).toString(2).padStart(8,'0')).join(' · ')}. It contains ${prefix} consecutive ones, so the prefix is /${prefix}.`},{title:'Count the host combinations',body:`32 − ${prefix} = ${s.hostBits} host bits. The total block size is 2^${s.hostBits} = ${s.total.toLocaleString()} addresses.`},{title:'Reserve the endpoints',body:`${prefix===32?'A /32 denotes a single host address, so its address capacity is 1.':prefix===31?'A /31 point-to-point link uses both addresses as endpoints (RFC 3021), so its usable capacity is 2.':`For a conventional subnet, subtract one network and one broadcast address: ${s.total} − 2 = ${s.usable.toLocaleString()} usable hosts.`}`}]};
 }
 export function classQuestion(borrowed=2, base='146.102.0.0') {
   const prefix=16+borrowed, count=2**borrowed, s=subnet(base,prefix), jump=2**(8-borrowed);
@@ -77,7 +77,7 @@ export function generateQuestion(topic='mixed',rng=Math.random) {
   const pick=a=>a[Math.floor(rng()*a.length)], num=(a,b)=>a+Math.floor(rng()*(b-a+1));
   const type=topic==='mixed'?pick(['address','mask','class','range','vlsm']):topic;
   const ip=`${pick([10,172,192])}.${num(16,31)}.${num(0,240)}.${num(1,254)}`;
-  if(type==='mask') return maskQuestion(pick([16,18,20,23,24,25,26,27,28,29,30]),rng()<.5);
+  if(type==='mask') return maskQuestion(pick([0,8,16,18,20,23,24,25,26,27,28,29,30,31,32]),rng()<.5);
   if(type==='class') return classQuestion(num(1,6),`${num(128,191)}.${num(0,255)}.0.0`);
   if(type==='range') {
     const oct=num(0,245), count=pick([1,2,3,4,5,8]);
@@ -98,4 +98,58 @@ export function checkField(field,value) {
   if(!String(value).trim())return {ok:false,empty:true,message:'Add your answer.'};
   try {const ok=normalize(value,field.type)===normalize(field.answer,field.type);return {ok,message:ok?'Correct':'Try again — use a hint or reveal the worked steps.'};}
   catch(e){return {ok:false,message:e.message};}
+}
+
+export function parseCIDR(value){const m=/^([^/]+)\/(\d{1,2})$/.exec(String(value).trim());if(!m)throw new Error('Use IPv4/prefix notation.');return subnet(m[1],m[2]);}
+export function subnetOverlap(left,right){const a=parseCIDR(left),b=parseCIDR(right),lo=Math.max(a.networkInt,b.networkInt),hi=Math.min(a.broadcastInt,b.broadcastInt);return {left:a.network+'/'+a.prefix,right:b.network+'/'+b.prefix,overlap:lo<=hi,count:Math.max(0,hi-lo+1),first:lo<=hi?intToIp(lo):null,last:lo<=hi?intToIp(hi):null};}
+
+export function flsm(parentCIDR,count){
+ const parent=parseCIDR(parentCIDR);
+ if(!Number.isSafeInteger(count)||count<1||count>4096)throw new Error('Choose 1–4096 subnets.');
+ const prefix=parent.prefix+Math.ceil(Math.log2(count));
+ if(prefix>32)throw new Error('Not enough addresses in parent network.');
+ const size=2**(32-prefix);
+ return Array.from({length:count},(_,i)=>subnet(intToIp(parent.networkInt+i*size),prefix));
+}
+export function summarizeRoutes(routes){
+ if(!Array.isArray(routes)||!routes.length)throw new Error('Enter at least one CIDR.');
+ const ranges=routes.map(parseCIDR).sort((a,b)=>a.networkInt-b.networkInt);
+ const merged=[];
+ for(const r of ranges){const last=merged[merged.length-1];if(last&&r.networkInt<=last[1]+1)last[1]=Math.max(last[1],r.broadcastInt);else merged.push([r.networkInt,r.broadcastInt]);}
+ return merged.flatMap(([a,b])=>rangeInfo(intToIp(a),intToIp(b)).cover);
+}
+export function longestPrefixMatch(destination,routes){
+ const n=ipToInt(destination);
+ return routes.map((r,i)=>({route:r,network:parseCIDR(r.cidr),i})).filter(r=>n>=r.network.networkInt&&n<=r.network.broadcastInt).sort((a,b)=>b.network.prefix-a.network.prefix||a.i-b.i)[0]?.route??null;
+}
+
+export function designNetwork(cidr,requests){
+ const parent=parseCIDR(cidr);
+ if(!Array.isArray(requests)||!requests.length||requests.length>4096)throw new Error('Enter 1–4096 network requests.');
+ const rows=vlsm(parent.network,parent.prefix,requests);
+ const allocated=rows.reduce((n,r)=>n+r.total,0);
+ return {rows,allocated,remaining:parent.total-allocated,utilization:allocated/parent.total};
+}
+
+export function examQuestions(level='mixed',count=10,rng=Math.random,weakTopic=null){
+ if(!Number.isInteger(count)||count<1||count>50)throw new Error('Choose 1–50 questions.');
+ const groups={beginner:['address','mask'],intermediate:['address','mask','class','range'],advanced:['range','vlsm','class'],mixed:['address','mask','class','range','vlsm']};
+ const topics=groups[level];if(!topics)throw new Error('Unknown difficulty.');
+ return Array.from({length:count},()=>generateQuestion(topics.includes(weakTopic)?weakTopic:topics[Math.floor(rng()*topics.length)],rng));
+}
+export function gradeExam(questions,answers){
+ const topics={};let correct=0,total=0;
+ questions.forEach((q,i)=>{const t=topics[q.kind]??={correct:0,total:0};q.fields.forEach(f=>{const ok=checkField(f,answers[i]?.[f.key]??'').ok;total++;t.total++;if(ok){correct++;t.correct++;}});});
+ return {correct,total,topics};
+}
+
+export function delivery(source,destination,prefix,gateway='') {
+ const a=subnet(source,prefix),d=subnet(destination,prefix);
+ const usable=(s,n)=>s.prefix>=31||(n>s.networkInt&&n<s.broadcastInt);
+ if(!usable(a,a.n))throw new Error('Source must be a usable host.');
+ if(a.n===d.n)return {kind:'local',network:a.network,destinationNetwork:d.network,nextHop:a.ip};
+ if(a.networkInt===d.networkInt)return {kind:usable(a,d.n)?'direct':'blocked',network:a.network,destinationNetwork:d.network,nextHop:usable(a,d.n)?d.ip:null};
+ const g=gateway.trim()?subnet(gateway,prefix):null;
+ const valid=g&&g.networkInt===a.networkInt&&g.n!==a.n&&usable(a,g.n);
+ return {kind:valid?'indirect':'blocked',network:a.network,destinationNetwork:d.network,nextHop:valid?g.ip:null};
 }

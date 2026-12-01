@@ -1,0 +1,26 @@
+import {chromium,firefox,webkit} from 'playwright';
+import assert from 'node:assert/strict';
+const browser=await ({chromium,firefox,webkit}[process.env.BROWSER||'chromium']).launch();
+try{
+ const page=await browser.newPage({viewport:{width:Number(process.env.WIDTH||1280),height:900}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://localhost:8080/',{waitUntil:'networkidle'});
+ await page.keyboard.press('Tab');
+ assert.equal(await page.evaluate(()=>document.activeElement.textContent.trim()),'Skip to main content');
+ await page.keyboard.press('Enter');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'main-content');
+ await page.locator('#overlap-form').evaluate(f=>f.requestSubmit());
+ assert.match(await page.locator('#overlap-result').textContent(),/128/);
+ await page.locator('#design-form').evaluate(f=>f.requestSubmit());
+ assert.match(await page.locator('#design-result').textContent(),/\/26/);
+ await page.locator('#exam-start').evaluate(b=>b.click());
+ assert.equal(await page.locator('#exam-questions fieldset').count(),10);
+ await page.locator('#exam-form').evaluate(f=>f.requestSubmit());
+ assert.match(await page.locator('#exam-report').textContent(),/Score: 0\//);
+ await page.locator('[data-view="packet"]').first().click();
+ await page.locator('[data-hop="gateway"]').click();
+ assert.match(await page.locator('#packet-feedback').textContent(),/Correct/);
+ assert.deepEqual(errors,[]);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Page must not overflow viewport');
+ console.log('Browser smoke checks passed');
+}finally{await browser.close();}
