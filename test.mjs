@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {subnetOverlap,subnet,ipToInt,intToIp,maskToPrefix,rangeInfo,vlsm,examples,generateQuestion,checkField} from './dist/core.mjs';
+import {flsm,summarizeRoutes,longestPrefixMatch,subnetOverlap,subnet,ipToInt,intToIp,maskToPrefix,rangeInfo,vlsm,examples,generateQuestion,checkField} from './dist/core.mjs';
 let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);checks++;};
 eq(subnet('167.199.170.82',27),{ip:'167.199.170.82',n:2814880338,prefix:27,hostBits:5,total:32,usable:30,network:'167.199.170.64',broadcast:'167.199.170.95',first:'167.199.170.65',last:'167.199.170.94',mask:'255.255.255.224',networkInt:ipToInt('167.199.170.64'),broadcastInt:ipToInt('167.199.170.95')});
 const a=subnet('192.168.1.10',24);eq([a.network,a.broadcast,a.first,a.last,a.total,a.usable],['192.168.1.0','192.168.1.255','192.168.1.1','192.168.1.254',256,254]);
@@ -25,3 +25,10 @@ eq(subnetOverlap('0.0.0.0/0','255.255.255.255/32').count,1);
 eq(subnetOverlap('255.255.255.254/31','255.255.255.255/32').first,'255.255.255.255');
 assert.throws(()=>subnetOverlap('1.2.3.4/33','1.2.3.4/24'));
 console.log(`Passed ${checks.toLocaleString()} assertions: known examples, all prefixes /0–/32, 1,000 independent bit-mask cases, and 600 generated question sets.`);
+
+eq(flsm('192.168.0.0/24',3).map(s=>s.network).join(','),'192.168.0.0,192.168.0.64,192.168.0.128');
+assert.throws(()=>flsm('192.168.0.0/30',5));
+eq(summarizeRoutes(['10.0.0.0/25','10.0.0.128/25']).join(','),'10.0.0.0/24');
+eq(summarizeRoutes(['10.0.0.0/26','10.0.0.128/26']).length,2);
+eq(longestPrefixMatch('10.1.2.3',[{cidr:'0.0.0.0/0',hop:'A'},{cidr:'10.1.0.0/16',hop:'B'}]).hop,'B');
+eq(longestPrefixMatch('10.1.2.3',[]),null);
