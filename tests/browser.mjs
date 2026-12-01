@@ -5,6 +5,10 @@ try{
  const page=await browser.newPage({viewport:{width:Number(process.env.WIDTH||1280),height:900}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://localhost:8080/',{waitUntil:'networkidle'});
+ await page.keyboard.press('Tab');
+ assert.equal(await page.evaluate(()=>document.activeElement.textContent.trim()),'Skip to main content');
+ await page.keyboard.press('Enter');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'main-content');
  await page.locator('#overlap-form').evaluate(f=>f.requestSubmit());
  assert.match(await page.locator('#overlap-result').textContent(),/128/);
  await page.locator('#design-form').evaluate(f=>f.requestSubmit());
