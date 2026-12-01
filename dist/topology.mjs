@@ -14,3 +14,11 @@ export function validateClient(lan,ip,gateway){
  if(n===g)errors.push('Client and gateway must have different addresses.');
  return {valid:errors.length===0,errors};
 }
+
+export function validateClients(lan,clients){
+ const seen=new Map();return clients.map((c,i)=>{let errors=[];try{errors=validateClient(lan,c.ip,c.gateway).errors;const n=ipToInt(c.ip);if(seen.has(n)){errors.push('Duplicate client IP (client '+(seen.get(n)+1)+').');}else seen.set(n,i);}catch(e){errors.push(e.message);}return {valid:!errors.length,errors};});
+}
+export function topologyCSV(plan){
+ const cell=v=>'"'+String(v).replace(/^[=+@\-\t\r\n]/,"'$&").replaceAll('"','""')+'"';
+ return [['LAN','CIDR','Gateway','First client','Last client','Requested clients','Spare clients'],...plan.rows.map(r=>[r.name,r.cidr,r.gateway,r.clientFirst,r.clientLast,r.requestedHosts,r.spare])].map(row=>row.map(cell).join(',')).join('\r\n');
+}
