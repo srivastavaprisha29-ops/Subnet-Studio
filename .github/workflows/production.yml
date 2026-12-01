@@ -1,0 +1,32 @@
+name: Production smoke checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 4 * * *'
+permissions:
+  contents: read
+jobs:
+  public-site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BASE_URL: https://srivastavaprisha29-ops.github.io/Subnet-Studio/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Wait for current production features and verify
+        run: |
+          for attempt in $(seq 1 12); do
+            if curl -fsSL --max-time 20 "$BASE_URL" | grep -q 'id="packet-form"'; then
+              node tests/browser.mjs && WIDTH=390 node tests/browser.mjs && exit 0
+            fi
+            sleep 20
+          done
+          echo "Production smoke tests did not pass"
+          exit 1
