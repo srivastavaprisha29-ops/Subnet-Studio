@@ -102,3 +102,23 @@ export function checkField(field,value) {
 
 export function parseCIDR(value){const m=/^([^/]+)\/(\d{1,2})$/.exec(String(value).trim());if(!m)throw new Error('Use IPv4/prefix notation.');return subnet(m[1],m[2]);}
 export function subnetOverlap(left,right){const a=parseCIDR(left),b=parseCIDR(right),lo=Math.max(a.networkInt,b.networkInt),hi=Math.min(a.broadcastInt,b.broadcastInt);return {left:a.network+'/'+a.prefix,right:b.network+'/'+b.prefix,overlap:lo<=hi,count:Math.max(0,hi-lo+1),first:lo<=hi?intToIp(lo):null,last:lo<=hi?intToIp(hi):null};}
+
+export function flsm(parentCIDR,count){
+ const parent=parseCIDR(parentCIDR);
+ if(!Number.isSafeInteger(count)||count<1||count>4096)throw new Error('Choose 1–4096 subnets.');
+ const prefix=parent.prefix+Math.ceil(Math.log2(count));
+ if(prefix>32)throw new Error('Not enough addresses in parent network.');
+ const size=2**(32-prefix);
+ return Array.from({length:count},(_,i)=>subnet(intToIp(parent.networkInt+i*size),prefix));
+}
+export function summarizeRoutes(routes){
+ if(!Array.isArray(routes)||!routes.length)throw new Error('Enter at least one CIDR.');
+ const ranges=routes.map(parseCIDR).sort((a,b)=>a.networkInt-b.networkInt);
+ const merged=[];
+ for(const r of ranges){const last=merged[merged.length-1];if(last&&r.networkInt<=last[1]+1)last[1]=Math.max(last[1],r.broadcastInt);else merged.push([r.networkInt,r.broadcastInt]);}
+ return merged.flatMap(([a,b])=>rangeInfo(intToIp(a),intToIp(b)).cover);
+}
+export function longestPrefixMatch(destination,routes){
+ const n=ipToInt(destination);
+ return routes.map((r,i)=>({route:r,network:parseCIDR(r.cidr),i})).filter(r=>n>=r.network.networkInt&&n<=r.network.broadcastInt).sort((a,b)=>b.network.prefix-a.network.prefix||a.i-b.i)[0]?.route??null;
+}
