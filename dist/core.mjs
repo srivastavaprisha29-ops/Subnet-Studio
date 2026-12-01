@@ -130,3 +130,15 @@ export function designNetwork(cidr,requests){
  const allocated=rows.reduce((n,r)=>n+r.total,0);
  return {rows,allocated,remaining:parent.total-allocated,utilization:allocated/parent.total};
 }
+
+export function examQuestions(level='mixed',count=10,rng=Math.random,weakTopic=null){
+ if(!Number.isInteger(count)||count<1||count>50)throw new Error('Choose 1–50 questions.');
+ const groups={beginner:['address','mask'],intermediate:['address','mask','class','range'],advanced:['range','vlsm','class'],mixed:['address','mask','class','range','vlsm']};
+ const topics=groups[level];if(!topics)throw new Error('Unknown difficulty.');
+ return Array.from({length:count},()=>generateQuestion(topics.includes(weakTopic)?weakTopic:topics[Math.floor(rng()*topics.length)],rng));
+}
+export function gradeExam(questions,answers){
+ const topics={};let correct=0,total=0;
+ questions.forEach((q,i)=>{const t=topics[q.kind]??={correct:0,total:0};q.fields.forEach(f=>{const ok=checkField(f,answers[i]?.[f.key]??'').ok;total++;t.total++;if(ok){correct++;t.correct++;}});});
+ return {correct,total,topics};
+}
