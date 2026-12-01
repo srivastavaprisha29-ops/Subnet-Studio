@@ -99,3 +99,12 @@ export function checkField(field,value) {
   try {const ok=normalize(value,field.type)===normalize(field.answer,field.type);return {ok,message:ok?'Correct':'Try again — use a hint or reveal the worked steps.'};}
   catch(e){return {ok:false,message:e.message};}
 }
+
+export function delivery(source,destination,prefix,gateway='') {
+  const a=subnet(source,prefix), b=subnet(destination,prefix);
+  if(a.n===b.n) return {kind:'local',network:a.network,destinationNetwork:b.network,nextHop:a.ip};
+  if(a.networkInt===b.networkInt) return {kind:'direct',network:a.network,destinationNetwork:b.network,nextHop:b.ip};
+  const g=gateway.trim()?subnet(gateway,prefix):null;
+  const valid=g&&g.networkInt===a.networkInt&&g.n!==a.n&&g.n>a.networkInt&&g.n<a.broadcastInt;
+  return {kind:valid?'indirect':'blocked',network:a.network,destinationNetwork:b.network,nextHop:valid?g.ip:null};
+}
