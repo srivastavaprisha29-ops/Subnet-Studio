@@ -13,6 +13,9 @@ try{
  assert.equal(await page.locator('#exam-questions fieldset').count(),10);
  await page.locator('#exam-form').evaluate(f=>f.requestSubmit());
  assert.match(await page.locator('#exam-report').textContent(),/Score: 0\//);
+ await page.locator('[data-view="packet"]').first().click();
+ await page.locator('[data-hop="gateway"]').click();
+ assert.match(await page.locator('#packet-feedback').textContent(),/Correct/);
  assert.deepEqual(errors,[]);
  console.log('Browser smoke checks passed');
 }finally{await browser.close();}
