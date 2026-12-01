@@ -20,6 +20,7 @@ try{
  await page.locator('[data-view="packet"]').first().click();
  await page.locator('[data-hop="gateway"]').click();
  assert.match(await page.locator('#packet-feedback').textContent(),/Correct/);
+ if(!process.env.BASE_URL){await page.locator('[data-view="topology"]').click();await page.locator('#topology-form').evaluate(f=>f.requestSubmit());assert.equal(await page.locator('.topology-lan').count(),3);assert.match(await page.locator('#topology-status').textContent(),/100 addresses allocated/);await page.locator('#topology-add').click();assert.equal(await page.locator('.topology-input').count(),4);}
  assert.deepEqual(errors,[]);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Page must not overflow viewport');
  console.log('Browser smoke checks passed');
