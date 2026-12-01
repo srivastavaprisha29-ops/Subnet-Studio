@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- Gateway-aware multi-LAN network designer and address utilization.
+- Client configuration and duplicate IP validation.
+- JSON/CSV exports and local requirement persistence.
+- Independent topology oracle and browser export/persistence checks.
+
 ## 1.0.0
 
 - IPv4 CIDR prefixes /0 through /32, overlap and boundary checks.
