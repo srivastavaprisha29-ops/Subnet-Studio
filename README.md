@@ -59,3 +59,11 @@ For conventional IPv4 subnets, a prefix of `p` leaves `32 − p` host bits. Tota
 Class B questions explicitly start at `/16`; ordinary CIDR questions use their stated prefix. Range questions distinguish a smallest covering CIDR block from an exact CIDR range. VLSM questions use largest-first allocation with the smallest fitting conventional subnet.
 
 Progress is saved in `localStorage` for the current browser and origin, without cross-device sync. The app has no external assets, analytics, application API calls, or backend dependencies.
+
+## Advanced lab and validation
+
+The static browser application includes IPv4 exploration, FLSM/VLSM planning, exact CIDR aggregation, longest-prefix routing, packet delivery and timed examinations. Progress is stored locally. No account or backend is required.
+
+Architecture: `index.html` → `app.mjs` → pure calculation functions in `core.mjs`; localStorage retains learning statistics.
+
+Run `node test.mjs` and `python tests/oracle.py` from the repository root. GitHub Actions additionally exercises Chromium, Firefox and WebKit at mobile and desktop widths. Release readiness requires successful CI and public deployment verification.
