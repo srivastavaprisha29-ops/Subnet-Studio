@@ -1,3 +1,4 @@
+import {planTopology} from './topology.mjs';
 import {delivery,examQuestions,gradeExam,flsm,designNetwork,summarizeRoutes,longestPrefixMatch,subnetOverlap,subnet,ipToInt,intToIp,rangeInfo,examples,generateQuestion,checkField} from './core.mjs';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -38,7 +39,7 @@ $('#next-step').addEventListener('click',()=>{revealed=Math.min(revealed+1,q.ste
 $('#hint-button').addEventListener('click',()=>{usedHint=true;const h={address:'Find the host bits first: 32 − prefix. For the network, keep the network bits and turn every host bit to zero. For the broadcast, turn them all to one.',mask:'Each mask octet uses the bit weights 128, 64, 32, 16, 8, 4, 2, 1. Add the weights of the fixed 1-bits, from left to right.',class:'The original prefix is /16. Find b such that 2^b equals the requested number of subnets, then add b to 16.',range:'Count inclusively using end − start + 1. A power-of-two count is only half the test: the start must also be aligned to that block size.',vlsm:'Include 2 reserved addresses for each network. Choose the next power of two that fits, and allocate the largest network first.'};$('#hint-box').textContent=h[q.kind];$('#hint-box').hidden=!$('#hint-box').hidden;});
 $('#example-select').innerHTML+=examples.map((e,i)=>`<option value="${i}">${esc(e.label)}</option>`).join('');$('#example-select').addEventListener('change',e=>{if(e.target.value!=='')loadQuestion(examples[Number(e.target.value)].make());});
 function newQuestion(){loadQuestion(generateQuestion(topic));}$('#new-question').addEventListener('click',newQuestion);$$('[data-topic]').forEach(b=>b.addEventListener('click',()=>{topic=b.dataset.topic;$$('[data-topic]').forEach(x=>x.classList.toggle('active',x===b));newQuestion();}));
-function setView(view){if(!['practice','explore','reference','packet'].includes(view))view='practice';$$('.view').forEach(v=>v.hidden=v.id!==`${view}-view`);$$('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===view);if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});$('#view-title').textContent={practice:'Practice lab',explore:'Bit explorer',reference:'Quick reference',packet:'Packet lab'}[view];if(view==='explore')renderExplorer();}
+function setView(view){if(!['practice','explore','reference','packet','topology'].includes(view))view='practice';$$('.view').forEach(v=>v.hidden=v.id!==`${view}-view`);$$('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===view);if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});$('#view-title').textContent={practice:'Practice lab',explore:'Bit explorer',reference:'Quick reference',packet:'Packet lab',topology:'Network designer'}[view];if(view==='explore')renderExplorer();}
 $$('[data-view]').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.view;setView(b.dataset.view);}));window.addEventListener('hashchange',()=>setView(location.hash.slice(1)));
 function renderExplorer(){const p=Number($('#prefix-slider').value),s=subnet(exploreIP,p);$('#slider-label').textContent=`/${p}`;$('#explore-visual').innerHTML=addressVisual(exploreIP,p);$('#explore-results').innerHTML=[['CIDR block',`${s.network}/${p}`],['Subnet mask',s.mask],['Network address',s.network],[p>=31?'Upper address (no broadcast)':'Broadcast address',s.broadcast],[p===32?'Single host address':p===31?'First P2P endpoint':'First usable host',s.first],[p===32?'Host route address':p===31?'Second P2P endpoint':'Last usable host',s.last],['Total addresses',s.total.toLocaleString()],['Usable hosts',s.usable.toLocaleString()]].map(([a,b])=>`<div class="result-row"><span>${a}</span><b>${b}</b></div>`).join('');}
 $('#prefix-slider').addEventListener('input',renderExplorer);$('#explorer-form').addEventListener('submit',e=>{e.preventDefault();try{exploreIP=intToIp(ipToInt($('#explore-ip').value));$('#explore-ip').value=exploreIP;$('#explore-error').textContent='';$('#explore-ip').removeAttribute('aria-invalid');renderExplorer();}catch(e){$('#explore-error').textContent=e.message;$('#explore-ip').setAttribute('aria-invalid','true');}});
@@ -90,3 +91,25 @@ $('#packet-form').addEventListener('submit',e=>{e.preventDefault();packetApply()
 $('#packet-token').addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain','packet'));
 $$('[data-hop]').forEach(b=>{b.addEventListener('click',()=>chooseHop(b.dataset.hop));b.addEventListener('dragover',e=>e.preventDefault());b.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.getData('text/plain')==='packet')chooseHop(b.dataset.hop);});});
 packetApply();
+
+const topologyRows=document.querySelector('#topology-rows');
+function addLan(name='',hosts=10){
+ if(topologyRows.children.length>=64)return;
+ const row=document.createElement('div');row.className='topology-input';
+ row.innerHTML='<label>LAN name <input required maxlength="80"></label><label>Clients <input type="number" min="1" max="4294967293" required></label><button type="button" class="button">Remove</button>';
+ const [n,h]=row.querySelectorAll('input');n.value=name;h.value=hosts;
+ row.querySelector('button').onclick=()=>{if(topologyRows.children.length>1)row.remove();};topologyRows.append(row);
+}
+addLan('Engineering',50);addLan('Sales',20);addLan('Lab',1);
+document.querySelector('#topology-add').onclick=()=>addLan();
+document.querySelector('#topology-form').addEventListener('submit',e=>{
+ e.preventDefault();const out=document.querySelector('#topology-output'),status=document.querySelector('#topology-status');out.replaceChildren();
+ try{
+ const requests=Array.from(topologyRows.children,row=>{const [n,h]=row.querySelectorAll('input');return {name:n.value,hosts:Number(h.value)};});
+ const p=planTopology(document.querySelector('#topology-parent').value,requests);
+ status.textContent=p.allocated+' addresses allocated; '+p.remaining+' remaining.';
+ const router=document.createElement('div');router.className='topology-router';router.textContent='Central router';out.append(router);
+ const grid=document.createElement('div');grid.className='topology-grid';out.append(grid);
+ for(const lan of p.rows){const card=document.createElement('article');card.className='topology-lan';const title=document.createElement('h3');title.textContent=lan.name;card.append(title);for(const value of [lan.cidr,'Gateway: '+lan.gateway,'Clients: '+lan.clientFirst+' – '+lan.clientLast,'Spare clients: '+lan.spare]){const line=document.createElement('p');line.textContent=value;card.append(line);}grid.append(card);}
+ }catch(err){status.textContent=err.message;}
+});
