@@ -1,8 +1,8 @@
-import {chromium} from 'playwright';
+import {chromium,firefox,webkit} from 'playwright';
 import assert from 'node:assert/strict';
-const browser=await chromium.launch();
+const browser=await ({chromium,firefox,webkit}[process.env.BROWSER||'chromium']).launch();
 try{
- const page=await browser.newPage();
+ const page=await browser.newPage({viewport:{width:Number(process.env.WIDTH||1280),height:900}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://localhost:8080/',{waitUntil:'networkidle'});
  await page.locator('#overlap-form').evaluate(f=>f.requestSubmit());
@@ -17,5 +17,6 @@ try{
  await page.locator('[data-hop="gateway"]').click();
  assert.match(await page.locator('#packet-feedback').textContent(),/Correct/);
  assert.deepEqual(errors,[]);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Page must not overflow viewport');
  console.log('Browser smoke checks passed');
 }finally{await browser.close();}
