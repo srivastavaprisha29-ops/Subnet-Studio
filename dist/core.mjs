@@ -122,3 +122,11 @@ export function longestPrefixMatch(destination,routes){
  const n=ipToInt(destination);
  return routes.map((r,i)=>({route:r,network:parseCIDR(r.cidr),i})).filter(r=>n>=r.network.networkInt&&n<=r.network.broadcastInt).sort((a,b)=>b.network.prefix-a.network.prefix||a.i-b.i)[0]?.route??null;
 }
+
+export function designNetwork(cidr,requests){
+ const parent=parseCIDR(cidr);
+ if(!Array.isArray(requests)||!requests.length||requests.length>4096)throw new Error('Enter 1–4096 network requests.');
+ const rows=vlsm(parent.network,parent.prefix,requests);
+ const allocated=rows.reduce((n,r)=>n+r.total,0);
+ return {rows,allocated,remaining:parent.total-allocated,utilization:allocated/parent.total};
+}
