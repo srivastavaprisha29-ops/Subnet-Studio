@@ -76,3 +76,6 @@ Run `node test.mjs` and `python tests/oracle.py` from the repository root. GitHu
 - Merge approved changes and verify the GitHub Pages deployment.
 
 Known limits: IPv4 only; examination progress is local to the browser; WebKit automation does not replace physical Safari device testing.
+
+## Network designer (v1.1)
+Allocate up to 64 LANs using gateway-aware VLSM, inspect client ranges and spare capacity, validate multiple client addresses, and export JSON or CSV. Save and restore allocation requirements locally without an account. The topology is a central-router model, not a packet-level simulator. Edited client addresses are not persisted. Validation includes 2,256 independent Python topology cases in addition to the existing oracle and six browser configurations.
