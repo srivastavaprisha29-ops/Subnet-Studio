@@ -2,8 +2,8 @@ import ipaddress as ip
 import random, json, subprocess
 rng=random.Random(20261201)
 cases=[]
-for i in range(2000):
-    prefix=rng.randrange(8,33)
+for i in range(2256):
+    prefix=rng.randrange(8,33) if i<2000 else (i-2000)%8
     parent=ip.IPv4Network((rng.randrange(2**32),prefix),strict=False)
     requests=[dict(name=f'LAN {j}',hosts=rng.randint(1,min(65536,parent.num_addresses))) for j in range(rng.randint(1,12))]
     cases.append(dict(parent=str(parent),requests=requests))
