@@ -67,3 +67,12 @@ The static browser application includes IPv4 exploration, FLSM/VLSM planning, ex
 Architecture: `index.html` → `app.mjs` → pure calculation functions in `core.mjs`; localStorage retains learning statistics.
 
 Run `node test.mjs` and `python tests/oracle.py` from the repository root. GitHub Actions additionally exercises Chromium, Firefox and WebKit at mobile and desktop widths. Release readiness requires successful CI and public deployment verification.
+
+## Release checklist (v1.0.0 candidate)
+
+- Confirm all correctness and browser matrix jobs pass on the final commit.
+- Verify keyboard navigation, visible focus and mobile layout.
+- Confirm repository license with owner before publication.
+- Merge approved changes and verify the GitHub Pages deployment.
+
+Known limits: IPv4 only; examination progress is local to the browser; WebKit automation does not replace physical Safari device testing.
