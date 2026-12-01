@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {subnet,ipToInt,intToIp,maskToPrefix,rangeInfo,vlsm,examples,generateQuestion,checkField} from './dist/core.mjs';
+import {delivery,subnet,ipToInt,intToIp,maskToPrefix,rangeInfo,vlsm,examples,generateQuestion,checkField} from './dist/core.mjs';
 let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);checks++;};
 eq(subnet('167.199.170.82',27),{ip:'167.199.170.82',n:2814880338,prefix:27,hostBits:5,total:32,usable:30,network:'167.199.170.64',broadcast:'167.199.170.95',first:'167.199.170.65',last:'167.199.170.94',mask:'255.255.255.224',networkInt:ipToInt('167.199.170.64'),broadcastInt:ipToInt('167.199.170.95')});
 const a=subnet('192.168.1.10',24);eq([a.network,a.broadcast,a.first,a.last,a.total,a.usable],['192.168.1.0','192.168.1.255','192.168.1.1','192.168.1.254',256,254]);
@@ -18,3 +18,9 @@ for(const topic of ['mixed','address','mask','class','range','vlsm'])for(let i=0
 for(const e of examples)for(const f of e.make().fields)eq(checkField(f,f.answer).ok,true);
 eq(checkField({type:'prefix',answer:'27'},'/27').ok,true);eq(checkField({type:'number',answer:'16382'},'16,382').ok,true);eq(checkField({type:'ip',answer:'1.2.3.4'},'1.2.3.5').ok,false);
 console.log(`Passed ${checks.toLocaleString()} assertions: known examples, all prefixes /0–/30, 1,000 independent bit-mask cases, and 600 generated question sets.`);
+
+eq(delivery('192.168.1.10','192.168.1.20',24).kind,'direct');
+eq(delivery('192.168.1.10','192.168.2.20',24,'192.168.1.1').nextHop,'192.168.1.1');
+eq(delivery('192.168.1.10','192.168.2.20',24,'192.168.2.1').kind,'blocked');
+eq(delivery('192.168.1.10','192.168.1.10',24).kind,'local');
+eq(delivery('192.168.1.10','192.168.2.20',24,'192.168.1.255').kind,'blocked');
