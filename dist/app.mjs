@@ -1,4 +1,4 @@
-import {planTopology} from './topology.mjs';
+import {planTopology,validateClient} from './topology.mjs';
 import {delivery,examQuestions,gradeExam,flsm,designNetwork,summarizeRoutes,longestPrefixMatch,subnetOverlap,subnet,ipToInt,intToIp,rangeInfo,examples,generateQuestion,checkField} from './core.mjs';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -109,7 +109,8 @@ document.querySelector('#topology-form').addEventListener('submit',e=>{
  const p=planTopology(document.querySelector('#topology-parent').value,requests);
  status.textContent=p.allocated+' addresses allocated; '+p.remaining+' remaining.';
  const router=document.createElement('div');router.className='topology-router';router.textContent='Central router';out.append(router);
+ const usage=document.createElement('div');usage.className='topology-usage';usage.setAttribute('role','img');usage.setAttribute('aria-label',Math.round(p.utilization*100)+' percent allocated');for(const lan of p.rows){const segment=document.createElement('span');segment.style.flexGrow=String(lan.total);segment.title=lan.name+' '+lan.cidr;usage.append(segment);}const free=document.createElement('span');free.className='topology-free';free.style.flexGrow=String(p.remaining);usage.append(free);out.append(usage);
  const grid=document.createElement('div');grid.className='topology-grid';out.append(grid);
- for(const lan of p.rows){const card=document.createElement('article');card.className='topology-lan';const title=document.createElement('h3');title.textContent=lan.name;card.append(title);for(const value of [lan.cidr,'Gateway: '+lan.gateway,'Clients: '+lan.clientFirst+' – '+lan.clientLast,'Spare clients: '+lan.spare]){const line=document.createElement('p');line.textContent=value;card.append(line);}grid.append(card);}
+ for(const lan of p.rows){const card=document.createElement('article');card.className='topology-lan';const title=document.createElement('h3');title.textContent=lan.name;card.append(title);for(const value of [lan.cidr,'Gateway: '+lan.gateway,'Clients: '+lan.clientFirst+' – '+lan.clientLast,'Spare clients: '+lan.spare]){const line=document.createElement('p');line.textContent=value;card.append(line);}const form=document.createElement('form');form.className='client-config';form.innerHTML='<label>Client IPv4 <input required></label><label>Default gateway <input required></label><button class="button" type="submit">Validate client</button><p role="status"></p>';const [ip,gw]=form.querySelectorAll('input');ip.value=lan.clientFirst;gw.value=lan.gateway;form.onsubmit=e=>{e.preventDefault();const feedback=form.querySelector('p');try{const result=validateClient(lan,ip.value,gw.value);feedback.textContent=result.valid?'Valid client configuration':result.errors.join(' ');}catch(err){feedback.textContent=err.message;}};card.append(form);grid.append(card);}
  }catch(err){status.textContent=err.message;}
 });
