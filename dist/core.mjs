@@ -142,3 +142,14 @@ export function gradeExam(questions,answers){
  questions.forEach((q,i)=>{const t=topics[q.kind]??={correct:0,total:0};q.fields.forEach(f=>{const ok=checkField(f,answers[i]?.[f.key]??'').ok;total++;t.total++;if(ok){correct++;t.correct++;}});});
  return {correct,total,topics};
 }
+
+export function delivery(source,destination,prefix,gateway='') {
+ const a=subnet(source,prefix),d=subnet(destination,prefix);
+ const usable=(s,n)=>s.prefix>=31||(n>s.networkInt&&n<s.broadcastInt);
+ if(!usable(a,a.n))throw new Error('Source must be a usable host.');
+ if(a.n===d.n)return {kind:'local',network:a.network,destinationNetwork:d.network,nextHop:a.ip};
+ if(a.networkInt===d.networkInt)return {kind:usable(a,d.n)?'direct':'blocked',network:a.network,destinationNetwork:d.network,nextHop:usable(a,d.n)?d.ip:null};
+ const g=gateway.trim()?subnet(gateway,prefix):null;
+ const valid=g&&g.networkInt===a.networkInt&&g.n!==a.n&&usable(a,g.n);
+ return {kind:valid?'indirect':'blocked',network:a.network,destinationNetwork:d.network,nextHop:valid?g.ip:null};
+}
