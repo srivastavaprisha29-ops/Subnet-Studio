@@ -18,6 +18,4 @@ for(let i=0;i<1000;i++){const n=Math.floor(rng()*4294967296),p=Math.floor(rng()*
 for(const topic of ['mixed','address','mask','class','range','vlsm'])for(let i=0;i<100;i++){const q=generateQuestion(topic,rng);assert.ok(q.steps.length>0);for(const f of q.fields){eq(checkField(f,f.answer).ok,true);eq(checkField(f,'').empty,true);eq(checkField(f,'nonsense').ok,false);}if(q.kind==='vlsm'){let prev=ipToInt(q.ip)-1;for(const r of q.alloc){assert.ok(r.networkInt>prev);assert.ok(r.usable>=r.hosts);prev=r.broadcastInt;assert.ok(prev<=ipToInt(q.ip)+255);}}}
 for(const e of examples)for(const f of e.make().fields)eq(checkField(f,f.answer).ok,true);
 eq(checkField({type:'prefix',answer:'27'},'/27').ok,true);eq(checkField({type:'number',answer:'16382'},'16,382').ok,true);eq(checkField({type:'ip',answer:'1.2.3.4'},'1.2.3.5').ok,false);
-console.log(`Passed ${checks.toLocaleString()} assertions: known examples, all prefixes /0–/32, 1,000 independent bit-mask cases, and 600 generated question sets.`);
-
-for(const prefix of [0,1,8,24,30,31,32]) { const q=generateQuestion('address',()=>prefix===32?0.999:0.01); assert.ok(q.fields.length); }
+for(const p of [31,32]) {const s=subnet('198.51.100.9',p); eq(s.usable,p===31?2:1); eq(maskToPrefix(s.mask),p);}\nconsole.log(`Passed ${checks.toLocaleString()} assertions: known examples, all prefixes /0–/32, 1,000 independent bit-mask cases, and 600 generated question sets.`);
