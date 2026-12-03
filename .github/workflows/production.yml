@@ -1,8 +1,6 @@
 name: Production smoke checks
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
   schedule:
     - cron: '23 4 * * *'
 permissions:
@@ -23,7 +21,8 @@ jobs:
       - name: Wait for current production features and verify
         run: |
           for attempt in $(seq 1 12); do
-            if curl -fsSL --max-time 20 "$BASE_URL" | grep -q 'id="packet-form"'; then
+            echo "Production readiness attempt $attempt"
+            if curl -fsSL --max-time 20 "$BASE_URL" -o /tmp/production.html && grep -q 'id="packet-form"' /tmp/production.html; then
               node tests/browser.mjs && WIDTH=390 node tests/browser.mjs && exit 0
             fi
             sleep 20
