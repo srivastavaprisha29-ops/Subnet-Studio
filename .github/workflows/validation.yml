@@ -17,7 +17,9 @@ jobs:
           python-version: '3.12'
       - run: node --check dist/app.mjs
       - run: node test.mjs
+      - run: node tests/topology.mjs
       - run: python tests/oracle.py
+      - run: python tests/topology_oracle.py
   browser:
     strategy:
       fail-fast: false
